@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Open-FinalShell</title>
+  </head>
+  <body>
+    <div id="app">
+      <header id="titlebar" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region>
+          <span class="logo" aria-hidden="true"></span>
+          <span class="app-name" data-tauri-drag-region>Open-FinalShell</span>
+        </div>
+        <div id="tabs"></div>
+        <div id="tab-actions">
+          <button type="button" id="btn-new-tab" title="新建连接" aria-label="新建连接">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button type="button" id="btn-toggle-files" title="显示/隐藏文件区" aria-label="文件区" aria-pressed="true">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M2 4.5h12M2 8h12M2 11.5h8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div id="win-controls">
+          <button type="button" id="btn-min" title="最小化" aria-label="最小化">
+            <svg viewBox="0 0 12 12" width="12" height="12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+          </button>
+          <button type="button" id="btn-max" title="最大化" aria-label="最大化">
+            <svg viewBox="0 0 12 12" width="12" height="12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
+          </button>
+          <button type="button" id="btn-close" class="danger" title="关闭" aria-label="关闭">
+            <svg viewBox="0 0 12 12" width="12" height="12"><path d="M3 3l6 6M9 3L3 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <main id="main">
+        <button type="button" id="sidebar-rail" title="展开侧栏" aria-label="展开侧栏" hidden>侧栏</button>
+        <aside id="sidebar">
+          <div class="side-title">
+            <span>监控</span>
+            <div class="side-actions">
+              <button type="button" id="btn-manage" title="连接管理器">管理</button>
+              <button type="button" id="btn-collapse-side" title="收起侧栏" aria-label="收起侧栏">‹</button>
+            </div>
+          </div>
+          <div id="monitor-panel"></div>
+          <div class="side-title side-sub">
+            <span>服务器</span>
+          </div>
+          <div id="server-tree"></div>
+        </aside>
+
+        <section id="workspace">
+          <div id="terminal-pane">
+            <div id="terminal-container">
+              <div id="term-empty" class="empty-state">
+                <div class="empty-title">Open-FinalShell</div>
+                <div class="empty-sub">点击 Logo 或 + 打开连接管理器，双击服务器快速连接</div>
+              </div>
+            </div>
+            <div id="cmdbar">
+              <span class="cmd-label">命令</span>
+              <input id="cmd-input" placeholder="输入命令，Enter 发送 · ↑↓ 历史 · Esc 关闭会话" autocomplete="off" spellcheck="false" />
+              <button type="button" id="btn-history" title="发送上箭头（历史）">历史</button>
+              <button type="button" id="btn-send" class="primary" title="发送到当前会话">发送</button>
+            </div>
+          </div>
+
+          <div id="file-pane">
+            <div id="file-toolbar">
+              <span class="pane-label">文件</span>
+              <input id="file-path" readonly />
+              <button type="button" id="btn-up" title="上一级">↑</button>
+              <button type="button" id="btn-refresh" title="刷新">↻</button>
+              <span class="sep"></span>
+              <button type="button" id="btn-upload-file" title="上传文件">上传</button>
+              <button type="button" id="btn-upload-dir" title="上传文件夹">传目录</button>
+              <button type="button" id="btn-download" title="下载">下载</button>
+              <button type="button" id="btn-newdir" title="新建文件夹">新建</button>
+              <button type="button" id="btn-rename" title="重命名">重命名</button>
+              <button type="button" id="btn-delete" class="btn-danger" title="删除">删除</button>
+            </div>
+            <div id="file-table-wrap">
+              <table id="file-table">
+                <thead>
+                  <tr>
+                    <th class="c-sel"><input type="checkbox" id="sel-all" /></th>
+                    <th>文件名</th>
+                    <th class="c-size">大小</th>
+                    <th>类型</th>
+                    <th>修改时间</th>
+                    <th>权限</th>
+                    <th>用户/组</th>
+                  </tr>
+                </thead>
+                <tbody id="file-body"></tbody>
+              </table>
+            </div>
+            <div id="transfers"></div>
+          </div>
+        </section>
+      </main>
+
+      <footer id="statusbar">
+        <div class="sb-left">
+          <span class="sb-dot" id="sb-dot"></span>
+          <span id="sb-app">Open-FinalShell 0.1.0</span>
+        </div>
+        <div class="sb-right">
+          <span id="sb-session">未连接</span>
+          <span class="sb-sep">|</span>
+          <span id="sb-encoding">UTF-8</span>
+        </div>
+      </footer>
+    </div>
+    <div id="modal-root"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

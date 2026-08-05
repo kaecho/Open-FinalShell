@@ -1,0 +1,26 @@
+[package]
+name = "open-finalshell"
+version = "0.1.0"
+description = "跨平台 SSH 终端与文件管理客户端"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+base64 = "0.22"
+uuid = { version = "1", features = ["v4"] }
+russh = "0.62.5"
+russh-sftp = "2.4.0"
+
+[profile.release]
+strip = true
+lto = true
+
+[dev-dependencies]
+parking_lot = "0.12.5"
