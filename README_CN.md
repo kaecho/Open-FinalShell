@@ -46,7 +46,7 @@ npm run tauri build        # 产物在 src-tauri/target/release/bundle/
 推送 `vX.Y.Z` 格式的 tag 即触发 GitHub Actions，自动在 Windows / macOS / Linux 三平台构建并发布 Release 包：
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.1.1 && git push origin v0.1.1
 ```
 
 ## 已知限制

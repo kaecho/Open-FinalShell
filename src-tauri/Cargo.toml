@@ -1,6 +1,6 @@
 [package]
 name = "open-finalshell"
-version = "0.1.0"
+version = "0.1.1"
 description = "跨平台 SSH 终端与文件管理客户端"
 edition = "2021"
 

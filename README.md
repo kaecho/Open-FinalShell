@@ -46,7 +46,7 @@ npm run tauri build        # artifacts under src-tauri/target/release/bundle/
 Push a `vX.Y.Z` tag to run GitHub Actions and publish multi-platform Release assets:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.1.1 && git push origin v0.1.1
 ```
 
 ## Known limits
