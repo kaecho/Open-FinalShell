@@ -1,0 +1,6 @@
+# makepkg outputs
+*/pkg/
+*/src/
+*.pkg.tar*
+*.deb
+LICENSE-*

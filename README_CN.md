@@ -41,6 +41,17 @@ npm run tauri dev          # 开发模式（热更新）
 npm run tauri build        # 产物在 src-tauri/target/release/bundle/
 ```
 
+## 安装（Arch Linux / AUR）
+
+预编译二进制包（取自 GitHub Release 的 `.deb`）：
+
+```bash
+yay -S open-finalshell-bin
+# 或：paru -S open-finalshell-bin
+```
+
+打包文件在 [`distro/aur/open-finalshell-bin`](./distro/aur/open-finalshell-bin)。每次 `vX.Y.Z` 发版后维护者可运行 `./distro/aur/bump-bin.sh X.Y.Z` 再推到 AUR 仓库。
+
 ## 发布（CI/CD）
 
 推送 `vX.Y.Z` 格式的 tag 即触发 GitHub Actions，自动在 Windows / macOS / Linux 三平台构建并发布 Release 包：

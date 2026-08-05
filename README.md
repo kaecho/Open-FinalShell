@@ -41,6 +41,17 @@ npm run tauri dev          # hot reload
 npm run tauri build        # artifacts under src-tauri/target/release/bundle/
 ```
 
+## Install (Arch Linux / AUR)
+
+Prebuilt binary package (from GitHub Release `.deb`):
+
+```bash
+yay -S open-finalshell-bin
+# or: paru -S open-finalshell-bin
+```
+
+Packaging sources live in [`distro/aur/open-finalshell-bin`](./distro/aur/open-finalshell-bin). After each `vX.Y.Z` release, maintainers bump with `./distro/aur/bump-bin.sh X.Y.Z` and push to the AUR repo.
+
 ## Release (CI/CD)
 
 Push a `vX.Y.Z` tag to run GitHub Actions and publish multi-platform Release assets:

@@ -1,0 +1,20 @@
+pkgbase = open-finalshell-bin
+	pkgdesc = Cross-platform SSH terminal + SFTP client (FinalShell-style, Tauri)
+	pkgver = 0.1.2
+	pkgrel = 1
+	url = https://github.com/emptysuns/Open-FinalShell
+	arch = x86_64
+	license = MIT
+	depends = webkit2gtk-4.1
+	depends = gtk3
+	depends = libsoup3
+	provides = open-finalshell
+	conflicts = open-finalshell
+	options = !strip
+	options = !debug
+	source = Open-FinalShell_0.1.2_amd64.deb::https://github.com/emptysuns/Open-FinalShell/releases/download/v0.1.2/Open-FinalShell_0.1.2_amd64.deb
+	source = LICENSE-0.1.2::https://github.com/emptysuns/Open-FinalShell/raw/v0.1.2/LICENSE
+	sha256sums = 7cc4c68c0ae3b28ed075ce76b525476045e3d16ef70b781f8b6559cb8120173b
+	sha256sums = 55828163a1080869bfb64a90d252e868913270ff2f4fba5e61b10150b464b9dc
+
+pkgname = open-finalshell-bin

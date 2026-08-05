@@ -1,0 +1,40 @@
+# Maintainer: emptysuns <emptysuns@users.noreply.github.com>
+# Prebuilt binary from GitHub Releases (Tauri deb).
+
+pkgname=open-finalshell-bin
+pkgver=0.1.2
+pkgrel=1
+pkgdesc='Cross-platform SSH terminal + SFTP client (FinalShell-style, Tauri)'
+arch=('x86_64')
+url='https://github.com/emptysuns/Open-FinalShell'
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libsoup3')
+provides=('open-finalshell')
+conflicts=('open-finalshell')
+options=('!strip' '!debug')
+source=(
+  "Open-FinalShell_${pkgver}_amd64.deb::${url}/releases/download/v${pkgver}/Open-FinalShell_${pkgver}_amd64.deb"
+  "LICENSE-${pkgver}::${url}/raw/v${pkgver}/LICENSE"
+)
+sha256sums=(
+  '7cc4c68c0ae3b28ed075ce76b525476045e3d16ef70b781f8b6559cb8120173b'
+  '55828163a1080869bfb64a90d252e868913270ff2f4fba5e61b10150b464b9dc'
+)
+
+package() {
+  bsdtar -xOf "${srcdir}/Open-FinalShell_${pkgver}_amd64.deb" data.tar.gz \
+    | bsdtar -xzf - -C "${pkgdir}"
+
+  # Tauri ships empty Categories=; set something sensible for menus.
+  local desktop="${pkgdir}/usr/share/applications/Open-FinalShell.desktop"
+  if [[ -f "${desktop}" ]]; then
+    if grep -q '^Categories=$' "${desktop}"; then
+      sed -i 's/^Categories=$/Categories=Network;System;TerminalEmulator;/' "${desktop}"
+    elif ! grep -q '^Categories=' "${desktop}"; then
+      printf 'Categories=Network;System;TerminalEmulator;\n' >>"${desktop}"
+    fi
+  fi
+
+  install -Dm644 "${srcdir}/LICENSE-${pkgver}" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
