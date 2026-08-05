@@ -2,6 +2,7 @@ import { confirm, open, save } from "@tauri-apps/plugin-dialog";
 import { api, onTransferProgress } from "./api";
 import type { FileEntry } from "./store";
 import { promptModal } from "./dialogs";
+import { noteTransfer, openEditor } from "./panels";
 
 let sid: number | null = null;
 let path = "/";
@@ -28,6 +29,8 @@ export function switchSession(id: number | null): void {
     "#btn-delete",
     "#btn-up",
     "#btn-refresh",
+    "#btn-pack",
+    "#btn-edit",
   ]) {
     ($(sel) as HTMLButtonElement).disabled = disabled;
   }
@@ -272,6 +275,13 @@ export function initFileManager(): void {
         transfers.delete(key);
       }, 2500);
     }
+    noteTransfer({
+      id: key,
+      name: p.name,
+      done: p.done,
+      total: p.total,
+      status: p.total > 0 && p.done >= p.total ? "done" : "run",
+    });
   });
 
   $("#btn-up").onclick = () => {
@@ -287,6 +297,10 @@ export function initFileManager(): void {
   $("#btn-newdir").onclick = () => void doNewDir();
   $("#btn-rename").onclick = () => void doRename();
   $("#btn-delete").onclick = () => void doDelete();
+  const packBtn = document.getElementById("btn-pack");
+  if (packBtn) packBtn.addEventListener("click", () => void doPack());
+  const editBtn = document.getElementById("btn-edit");
+  if (editBtn) editBtn.addEventListener("click", () => void doEdit());
   $("#sel-all").onchange = (ev) => {
     const checked = (ev.target as HTMLInputElement).checked;
     selected.clear();
@@ -295,4 +309,42 @@ export function initFileManager(): void {
   };
 
   render();
+}
+
+async function doPack(): Promise<void> {
+  if (sid === null) return;
+  const sel = currentSelected();
+  if (sel.length !== 1) {
+    alert("请勾选一个文件或目录打包下载");
+    return;
+  }
+  const remote = join(path, sel[0].name);
+  const dest = await save({
+    title: "保存 tar.gz",
+    defaultPath: `${sel[0].name}.tar.gz`,
+  });
+  if (!dest) return;
+  try {
+    await api.sftpPackDownload(sid, remote, dest);
+  } catch (e) {
+    alert(String(e));
+  }
+}
+
+async function doEdit(): Promise<void> {
+  if (sid === null) return;
+  const sel = currentSelected();
+  if (sel.length !== 1 || sel[0].is_dir) {
+    alert("请勾选一个文件进行编辑");
+    return;
+  }
+  const remote = join(path, sel[0].name);
+  try {
+    const text = await api.sftpReadText(sid, remote);
+    openEditor(remote, text, async (content) => {
+      await api.sftpWriteText(sid!, remote, content);
+    });
+  } catch (e) {
+    alert(String(e));
+  }
 }

@@ -36,7 +36,10 @@
         <div id="titlebar-drag"></div>
 
         <div id="title-actions" class="no-drag">
-          <button type="button" id="btn-toggle-files" class="icon-btn" title="显示/隐藏底部文件区" aria-pressed="true" aria-label="文件区">
+          <button type="button" id="btn-theme" class="icon-btn" title="切换主题" aria-label="主题">◐</button>
+          <button type="button" id="btn-downloads" class="icon-btn" title="传输管理" aria-label="传输">↓</button>
+          <button type="button" id="btn-settings" class="icon-btn" title="设置" aria-label="设置">⚙</button>
+          <button type="button" id="btn-toggle-files" class="icon-btn" title="显示/隐藏底部坞" aria-pressed="true" aria-label="底部坞">
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <path d="M2 4.5h12M2 8h12M2 11.5h8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
             </svg>
@@ -66,6 +69,7 @@
         <section id="workspace">
           <div id="terminal-pane">
             <div id="terminal-container">
+              <div id="quick-connect" class="hidden"></div>
               <div id="term-empty" class="empty-state">
                 <div class="empty-title">Open-FinalShell</div>
                 <div class="empty-sub">点击 + 或连接管理器，选择服务器开始会话</div>
@@ -97,6 +101,8 @@
                 <button type="button" id="btn-upload-file" title="上传文件">上传</button>
                 <button type="button" id="btn-upload-dir" title="上传文件夹">传目录</button>
                 <button type="button" id="btn-download" title="下载">下载</button>
+                <button type="button" id="btn-pack" title="打包下载 tar.gz">打包</button>
+                <button type="button" id="btn-edit" title="远程编辑">编辑</button>
                 <button type="button" id="btn-newdir" title="新建文件夹">新建</button>
                 <button type="button" id="btn-rename" title="重命名">重命名</button>
                 <button type="button" id="btn-delete" class="btn-danger" title="删除">删除</button>

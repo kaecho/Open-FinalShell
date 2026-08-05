@@ -27,6 +27,8 @@ export interface FileEntry {
   gid: number;
 }
 
+export type SessionKind = "ssh" | "local";
+
 export interface TermSession {
   id: number;
   title: string;
@@ -35,6 +37,7 @@ export interface TermSession {
   connected: boolean;
   container: HTMLElement;
   tabEl: HTMLElement;
+  kind: SessionKind;
 }
 
 export const sessions = new Map<number, TermSession>();

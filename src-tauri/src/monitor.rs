@@ -141,13 +141,12 @@ pub async fn fetch(sess: &Session) -> Result<SysInfo, String> {
     let mut buf = Vec::new();
     loop {
         match channel.wait().await {
-            Some(ChannelMsg::Data { ref data }) => buf.extend_from_slice(data),
-            Some(ChannelMsg::ExtendedData { ref data, .. }) => buf.extend_from_slice(data),
+            Some(ChannelMsg::Data { data }) => buf.extend_from_slice(&data),
+            Some(ChannelMsg::ExtendedData { data, .. }) => buf.extend_from_slice(&data),
             Some(ChannelMsg::Eof) | None => break,
             _ => {}
         }
     }
-
     let text = String::from_utf8_lossy(&buf);
     if !text.contains("===mon===") && text.trim().is_empty() {
         return Err("监控无输出(可能非 Linux)".into());

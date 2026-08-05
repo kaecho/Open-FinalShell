@@ -5,11 +5,23 @@ import { api, onTermData, onTermExit } from "./api";
 import { TERM_OPTS, decodeBytes, openTerminal } from "./terminal";
 import { sessions, setActive, activeId, profiles, type Profile, type TermSession } from "./store";
 import { initFileManager, switchSession } from "./filemanager";
-import { openConnectionManager, openProfileForm } from "./dialogs";
+import { openConnectionManager } from "./dialogs";
 import { initMonitor, setMonitorHost, startMonitor, stopMonitor } from "./monitor";
 import { initCommands, setDockTab } from "./commands";
+import {
+  hideQuickConnect,
+  loadSettings,
+  openCommandHistory,
+  openDownloadManager,
+  openSettingsPanel,
+  openSysInfoDialog,
+  persistSettings,
+  renderQuickConnect,
+  toggleTheme,
+} from "./panels";
 import { Terminal } from "xterm";
 import { FitAddon } from "@xterm/addon-fit";
+
 const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel) as T;
 
 function win() {
@@ -51,9 +63,9 @@ export async function refreshSidebar(): Promise<void> {
       tree.appendChild(row);
     }
   }
+  if (sessions.size === 0) showLanding();
 }
 
-/** Probe terminal cols/rows with a hidden xterm before connect. */
 async function probeSize(): Promise<{ cols: number; rows: number }> {
   const container = $("#terminal-container");
   const probe = document.createElement("div");
@@ -70,6 +82,22 @@ async function probeSize(): Promise<{ cols: number; rows: number }> {
   return { cols: cols < 2 ? 80 : cols, rows: rows < 2 ? 24 : rows };
 }
 
+function showLanding(): void {
+  $("#term-empty")?.classList.add("hidden");
+  renderQuickConnect(
+    $("#quick-connect"),
+    (p) => void openSession(p),
+    () => void openLocalSession(),
+    () => openConnectionManager((p) => void openSession(p), refreshSidebar),
+  );
+}
+
+function hideLanding(): void {
+  hideQuickConnect($("#quick-connect"));
+  if (sessions.size === 0) $("#term-empty")?.classList.remove("hidden");
+  else $("#term-empty")?.classList.add("hidden");
+}
+
 export async function openSession(profile: Profile): Promise<void> {
   const { cols, rows } = await probeSize();
   let id: number;
@@ -79,8 +107,21 @@ export async function openSession(profile: Profile): Promise<void> {
     alert(String(e));
     return;
   }
-  const sess = openTerminal(id, profile.name, $("#terminal-container"));
+  const sess = openTerminal(id, profile.name, $("#terminal-container"), "ssh");
   setMonitorHost(id, profile.host);
+  addTab(sess);
+}
+
+export async function openLocalSession(): Promise<void> {
+  const { cols, rows } = await probeSize();
+  let id: number;
+  try {
+    id = await api.localConnect(cols, rows);
+  } catch (e) {
+    alert(String(e));
+    return;
+  }
+  const sess = openTerminal(id, "本机终端", $("#terminal-container"), "local");
   addTab(sess);
 }
 
@@ -95,6 +136,7 @@ function addTab(sess: TermSession): void {
   });
   tab.addEventListener("click", () => activateTab(sess.id));
   $("#tabs").appendChild(tab);
+  hideLanding();
   $("#term-empty")?.classList.add("hidden");
   activateTab(sess.id);
 }
@@ -113,7 +155,8 @@ function updateStatus(sess?: TermSession | null): void {
     return;
   }
   dot.className = s.connected ? "sb-dot on" : "sb-dot off";
-  session.textContent = s.connected ? `已连接 ${s.title}` : `已断开 ${s.title}`;
+  const kind = s.kind === "local" ? "本地" : "SSH";
+  session.textContent = s.connected ? `${kind} · ${s.title}` : `已断开 ${s.title}`;
 }
 
 function activateTab(id: number): void {
@@ -131,9 +174,12 @@ function activateTab(id: number): void {
       s.term.focus();
     });
   }
-  switchSession(id);
-  startMonitor(id);
+  switchSession(s?.kind === "ssh" ? id : null);
+  if (s?.kind === "ssh") startMonitor(id);
+  else startMonitor(null);
   updateStatus(s);
+  hideLanding();
+  $("#term-empty")?.classList.add("hidden");
 }
 
 async function closeTab(id: number): Promise<void> {
@@ -144,7 +190,8 @@ async function closeTab(id: number): Promise<void> {
   s.container.remove();
   s.term.dispose();
   stopMonitor(id);
-  void api.sshClose(id).catch(() => {});
+  if (s.kind === "local") void api.localClose(id).catch(() => {});
+  else void api.sshClose(id).catch(() => {});
   if (activeId === id) {
     const ids = [...sessions.keys()];
     setActive(null);
@@ -152,8 +199,8 @@ async function closeTab(id: number): Promise<void> {
     else {
       switchSession(null);
       startMonitor(null);
-      $("#term-empty")?.classList.remove("hidden");
       updateStatus(null);
+      showLanding();
     }
   }
 }
@@ -162,7 +209,10 @@ function sendCmd(): void {
   const cmdInput = $("#cmd-input") as HTMLInputElement;
   const s = activeId !== null ? sessions.get(activeId) : undefined;
   if (s?.connected && cmdInput.value) {
-    void api.sshInput(s.id, cmdInput.value + "\r");
+    const line = cmdInput.value;
+    if (s.kind === "local") void api.localInput(s.id, line + "\r");
+    else void api.sshInput(s.id, line + "\r");
+    void api.pushCommandHistory(line).catch(() => {});
     cmdInput.value = "";
   }
 }
@@ -200,7 +250,6 @@ function wireWindowControls(): void {
     void w()?.close().catch((err) => console.error(err));
   });
 
-  // Dedicated drag strip only — never put drag-region on the whole titlebar.
   const drag = $("#titlebar-drag");
   const startDrag = (e: MouseEvent) => {
     if (e.button !== 0) return;
@@ -211,12 +260,27 @@ function wireWindowControls(): void {
   drag.addEventListener("dblclick", () => void w()?.toggleMaximize().catch(() => {}));
 }
 
+async function openSys(): Promise<void> {
+  const s = activeId !== null ? sessions.get(activeId) : undefined;
+  if (!s || s.kind !== "ssh") {
+    openSysInfoDialog(null, "");
+    return;
+  }
+  try {
+    const info = await api.sshSysInfo(s.id);
+    openSysInfoDialog(info, s.title);
+  } catch {
+    openSysInfoDialog(null, s.title);
+  }
+}
+
 function boot(): void {
   initFileManager();
   initMonitor();
   initCommands();
   wireWindowControls();
   focusWindow();
+  void loadSettings();
 
   const openManager = () => openConnectionManager((p) => void openSession(p), refreshSidebar);
 
@@ -224,6 +288,12 @@ function boot(): void {
   $("#btn-new-tab").addEventListener("click", openManager);
   $("#btn-manage").addEventListener("click", openManager);
   $("#btn-side-manage").addEventListener("click", openManager);
+  $("#btn-settings").addEventListener("click", () => openSettingsPanel());
+  $("#btn-downloads").addEventListener("click", () => openDownloadManager());
+  $("#btn-theme").addEventListener("click", () => {
+    const next = toggleTheme();
+    void persistSettings({ theme: next });
+  });
   $("#btn-toggle-side").addEventListener("click", () => {
     const collapsed = !document.getElementById("app")!.classList.contains("side-collapsed");
     setSideCollapsed(collapsed);
@@ -235,6 +305,9 @@ function boot(): void {
   $("#tab-files").addEventListener("click", () => setDockTab("files"));
   $("#tab-commands").addEventListener("click", () => setDockTab("commands"));
   $("#btn-dock-collapse").addEventListener("click", () => setFilesCollapsed(true));
+
+  document.getElementById("mon-state")?.addEventListener("click", () => void openSys());
+  document.getElementById("btn-sysinfo")?.addEventListener("click", () => void openSys());
 
   onTermData((e) => {
     const s = sessions.get(e.sessionId);
@@ -259,9 +332,10 @@ function boot(): void {
   });
   $("#btn-send").addEventListener("click", sendCmd);
   $("#btn-history").addEventListener("click", () => {
-    const s = activeId !== null ? sessions.get(activeId) : undefined;
-    if (!s) return;
-    void api.sshInput(s.id, "\x1b[A");
+    openCommandHistory((cmd) => {
+      cmdInput.value = cmd;
+      cmdInput.focus();
+    });
   });
 
   let resizeTimer: number | undefined;
@@ -277,8 +351,7 @@ function boot(): void {
   });
   ro.observe($("#terminal-container"));
 
-  // Never auto-open a blocking modal on boot — empty state + buttons open manager.
-  void refreshSidebar();
+  void refreshSidebar().then(() => showLanding());
 }
 
 if (document.readyState === "loading") {

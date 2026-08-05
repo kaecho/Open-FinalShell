@@ -7,15 +7,14 @@ Cross-platform SSH terminal + SFTP client (FinalShell-style open alternative), b
 ## Features
 
 - **Tabbed SSH terminal**: xterm.js emulation, live resize, middle-click paste, scrollback
-- **Connection manager**: grouped hosts, password / private-key auth (ed25519/rsa/ecdsa, encrypted keys supported)
-- **SFTP file manager**:
-  - Remote browse (name / size / type / mtime / mode / uid/gid)
-  - Batch upload (multi-file) and folder upload (recursive)
-  - Batch download and folder download (recursive, keeps tree)
-  - mkdir / rename / recursive delete
-  - Live transfer progress
-- **Command bar**: send a line to the active session (Esc closes the session)
-- **Sidebar system monitor**: after connect, polls remote CPU / memory / swap / top processes / disks / NIC rates (Linux)
+- **Local terminal**: open a host shell tab without SSH
+- **Connection manager**: grouped hosts, password / private-key auth
+- **Quick connect landing**: recent hosts grid + local terminal entry
+- **SFTP file manager**: browse/upload/download/mkdir/rename/delete, pack as tar.gz, remote text editor
+- **Command bar + quick commands dock**: history, chips, multi-group commands
+- **Sidebar system monitor**: CPU / memory / swap / top processes / disks / NIC rates (Linux)
+- **Settings**: dark/light theme, SOCKS/HTTP proxy config, key manager, host fingerprints, local HTTP bridge / Web SSH stub
+- **Transfer manager**: live progress list for uploads/downloads
 
 ## Stack
 

@@ -366,6 +366,75 @@ pub async fn sftp_rename(
     rename(&sess, &from, &to).await
 }
 
+/// Read remote text file (editor). Caps at 2 MiB.
+pub async fn read_text(sess: &Session, path: &str) -> Result<String, String> {
+    let sftp = get_sftp(sess).await?;
+    let r = read_text_impl(&sftp, path).await;
+    *sess.sftp.lock().await = Some(sftp);
+    r
+}
+
+async fn read_text_impl(sftp: &SftpSession, path: &str) -> Result<String, String> {
+    let md = sftp.metadata(path).await.map_err(|e| e.to_string())?;
+    let size = md.size.unwrap_or(0);
+    if size > 2 * 1024 * 1024 {
+        return Err("文件超过 2MB, 请用下载后本地编辑".into());
+    }
+    let mut file = sftp.open(path).await.map_err(|e| format!("打开失败: {e}"))?;
+    let mut buf = Vec::new();
+    let mut chunk = vec![0u8; CHUNK];
+    loop {
+        let n = file.read(&mut chunk).await.map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        buf.extend_from_slice(&chunk[..n]);
+        if buf.len() > 2 * 1024 * 1024 {
+            return Err("文件超过 2MB".into());
+        }
+    }
+    Ok(String::from_utf8_lossy(&buf).into_owned())
+}
+
+pub async fn write_text(sess: &Session, path: &str, content: &str) -> Result<(), String> {
+    let sftp = get_sftp(sess).await?;
+    let r = write_text_impl(&sftp, path, content).await;
+    *sess.sftp.lock().await = Some(sftp);
+    r
+}
+
+async fn write_text_impl(sftp: &SftpSession, path: &str, content: &str) -> Result<(), String> {
+    let mut file = sftp
+        .create(path)
+        .await
+        .map_err(|e| format!("写入失败: {e}"))?;
+    file.write_all(content.as_bytes())
+        .await
+        .map_err(|e| e.to_string())?;
+    file.flush().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn sftp_read_text(
+    state: tauri::State<'_, crate::AppState>,
+    session_id: u64,
+    path: String,
+) -> Result<String, String> {
+    let sess = state.session(session_id).await?;
+    read_text(&sess, &path).await
+}
+
+#[tauri::command]
+pub async fn sftp_write_text(
+    state: tauri::State<'_, crate::AppState>,
+    session_id: u64,
+    path: String,
+    content: String,
+) -> Result<(), String> {
+    let sess = state.session(session_id).await?;
+    write_text(&sess, &path, &content).await
+}
+
 async fn delete_impl(sftp: &SftpSession, path: &str) -> Result<(), String> {
     // 迭代式递归删除: 目录先入栈, 子项后入栈, LIFO 保证先删子项再删目录
     let mut stack = vec![path.to_string()];

@@ -21,7 +21,8 @@ export function initMonitor(): void {
   root.innerHTML = `
     <div class="mon-sec mon-conn">
       <span class="mon-dot" id="mon-dot"></span>
-      <span id="mon-state">未连接</span>
+      <span id="mon-state" title="点击查看系统信息">未连接</span>
+      <button type="button" id="btn-sysinfo" class="text-btn" style="margin-left:auto">详情</button>
     </div>
     <div class="mon-sec mon-ip">
       <span class="mon-k">IP</span>

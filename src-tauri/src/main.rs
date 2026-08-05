@@ -1,7 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod bridge;
+mod localterm;
 mod monitor;
+mod pack;
 mod profiles;
+mod settings;
 mod sftp;
 mod ssh;
 
@@ -45,10 +49,31 @@ async fn ssh_connect(
     cols: u32,
     rows: u32,
 ) -> Result<u64, String> {
-    let session_id = state.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let sink: Arc<dyn ssh::Sink> = Arc::new(ssh::AppSink(app));
+    let session_id = state
+        .next_id
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let sink: Arc<dyn ssh::Sink> = Arc::new(ssh::AppSink(app.clone()));
     let sess = ssh::connect_session(sink, session_id, &profile, cols, rows).await?;
-    state.sessions.lock().await.insert(session_id, Arc::new(sess));
+    state
+        .sessions
+        .lock()
+        .await
+        .insert(session_id, Arc::new(sess));
+    let _ = settings::push_recent(
+        app,
+        settings::RecentHost {
+            profile_id: profile.id.clone(),
+            name: profile.name.clone(),
+            host: profile.host.clone(),
+            port: profile.port,
+            username: profile.username.clone(),
+            at: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0),
+        },
+    )
+    .await;
     Ok(session_id)
 }
 
@@ -58,6 +83,7 @@ async fn ssh_input(
     session_id: u64,
     data: String,
 ) -> Result<(), String> {
+    // Prefer SSH session; fall through is handled by FE choosing local_* for local tabs.
     let sess = state.session(session_id).await?;
     sess.client
         .data(sess.channel_id, data.into_bytes())
@@ -109,21 +135,41 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
+        .manage(localterm::LocalState::default())
+        .manage(bridge::BridgeState::default())
         .invoke_handler(tauri::generate_handler![
             profiles::list_profiles,
             profiles::save_profile,
             profiles::delete_profile,
+            settings::get_settings,
+            settings::save_settings,
+            settings::push_recent,
+            settings::clear_recents,
+            settings::push_command_history,
+            settings::upsert_ssh_key,
+            settings::delete_ssh_key,
+            settings::upsert_known_host,
+            settings::delete_known_host,
             ssh_connect,
             ssh_input,
             ssh_resize,
             ssh_close,
             ssh_sys_info,
+            localterm::local_connect,
+            localterm::local_input,
+            localterm::local_close,
+            bridge::bridge_start,
+            bridge::bridge_stop,
+            bridge::bridge_status,
             sftp::sftp_list,
             sftp::sftp_download,
             sftp::sftp_upload,
             sftp::sftp_mkdir,
             sftp::sftp_delete,
             sftp::sftp_rename,
+            sftp::sftp_read_text,
+            sftp::sftp_write_text,
+            pack::sftp_pack_download,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

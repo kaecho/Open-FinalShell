@@ -2,29 +2,49 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { FileEntry, Profile } from "./store";
 
-export const api = {
-  listProfiles: () => invoke<Profile[]>("list_profiles"),
-  saveProfile: (profile: Profile) => invoke<Profile>("save_profile", { profile }),
-  deleteProfile: (id: string) => invoke("delete_profile", { id }),
-  sshConnect: (profile: Profile, cols: number, rows: number) =>
-    invoke<number>("ssh_connect", { profile, cols, rows }),
-  sshInput: (sessionId: number, data: string) => invoke("ssh_input", { sessionId, data }),
-  sshResize: (sessionId: number, cols: number, rows: number) =>
-    invoke("ssh_resize", { sessionId, cols, rows }),
-  sshClose: (sessionId: number) => invoke("ssh_close", { sessionId }),
-  sshSysInfo: (sessionId: number) => invoke<SysInfo>("ssh_sys_info", { sessionId }),
-  sftpList: (sessionId: number, path: string) =>
-    invoke<FileEntry[]>("sftp_list", { sessionId, path }),
-  sftpDownload: (sessionId: number, remote: string, local: string) =>
-    invoke("sftp_download", { sessionId, remote, local }),
-  sftpUpload: (sessionId: number, local: string, remote: string) =>
-    invoke("sftp_upload", { sessionId, local, remote }),
-  sftpMkdir: (sessionId: number, path: string) => invoke("sftp_mkdir", { sessionId, path }),
-  sftpDelete: (sessionId: number, path: string) => invoke("sftp_delete", { sessionId, path }),
-  sftpRename: (sessionId: number, from: string, to: string) =>
-    invoke("sftp_rename", { sessionId, from, to }),
-};
-
+export interface ProxyConfig {
+  enabled: boolean;
+  kind: string;
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+}
+export interface KnownHost {
+  host: string;
+  port: number;
+  keyType: string;
+  fingerprint: string;
+  accepted: boolean;
+}
+export interface SshKey {
+  id: string;
+  name: string;
+  path: string;
+  fingerprint: string;
+}
+export interface RecentHost {
+  profileId: string;
+  name: string;
+  host: string;
+  port: number;
+  username: string;
+  at: number;
+}
+export interface AppSettings {
+  theme: string;
+  proxy: ProxyConfig;
+  knownHosts: KnownHost[];
+  sshKeys: SshKey[];
+  recents: RecentHost[];
+  commandHistory: string[];
+  bridgeEnabled: boolean;
+  bridgePort: number;
+}
+export interface BridgeStatus {
+  running: boolean;
+  port: number;
+}
 export interface ProcRow {
   mem: string;
   cpu: string;
@@ -50,9 +70,60 @@ export interface SysInfo {
   netTx: number;
 }
 
+export const api = {
+  listProfiles: () => invoke<Profile[]>("list_profiles"),
+  saveProfile: (profile: Profile) => invoke<Profile>("save_profile", { profile }),
+  deleteProfile: (id: string) => invoke("delete_profile", { id }),
+
+  getSettings: () => invoke<AppSettings>("get_settings"),
+  saveSettings: (settings: AppSettings) => invoke<AppSettings>("save_settings", { settings }),
+  pushRecent: (recent: RecentHost) => invoke<AppSettings>("push_recent", { recent }),
+  clearRecents: () => invoke<AppSettings>("clear_recents"),
+  pushCommandHistory: (command: string) =>
+    invoke<AppSettings>("push_command_history", { command }),
+  upsertSshKey: (key: SshKey) => invoke<AppSettings>("upsert_ssh_key", { key }),
+  deleteSshKey: (id: string) => invoke<AppSettings>("delete_ssh_key", { id }),
+  upsertKnownHost: (host: KnownHost) => invoke<AppSettings>("upsert_known_host", { host }),
+  deleteKnownHost: (host: string, port: number) =>
+    invoke<AppSettings>("delete_known_host", { host, port }),
+
+  sshConnect: (profile: Profile, cols: number, rows: number) =>
+    invoke<number>("ssh_connect", { profile, cols, rows }),
+  sshInput: (sessionId: number, data: string) => invoke("ssh_input", { sessionId, data }),
+  sshResize: (sessionId: number, cols: number, rows: number) =>
+    invoke("ssh_resize", { sessionId, cols, rows }),
+  sshClose: (sessionId: number) => invoke("ssh_close", { sessionId }),
+  sshSysInfo: (sessionId: number) => invoke<SysInfo>("ssh_sys_info", { sessionId }),
+
+  localConnect: (cols: number, rows: number) => invoke<number>("local_connect", { cols, rows }),
+  localInput: (sessionId: number, data: string) => invoke("local_input", { sessionId, data }),
+  localClose: (sessionId: number) => invoke("local_close", { sessionId }),
+
+  bridgeStart: (port: number) => invoke<BridgeStatus>("bridge_start", { port }),
+  bridgeStop: () => invoke<BridgeStatus>("bridge_stop"),
+  bridgeStatus: () => invoke<BridgeStatus>("bridge_status"),
+
+  sftpList: (sessionId: number, path: string) =>
+    invoke<FileEntry[]>("sftp_list", { sessionId, path }),
+  sftpDownload: (sessionId: number, remote: string, local: string) =>
+    invoke("sftp_download", { sessionId, remote, local }),
+  sftpUpload: (sessionId: number, local: string, remote: string) =>
+    invoke("sftp_upload", { sessionId, local, remote }),
+  sftpMkdir: (sessionId: number, path: string) => invoke("sftp_mkdir", { sessionId, path }),
+  sftpDelete: (sessionId: number, path: string) => invoke("sftp_delete", { sessionId, path }),
+  sftpRename: (sessionId: number, from: string, to: string) =>
+    invoke("sftp_rename", { sessionId, from, to }),
+  sftpReadText: (sessionId: number, path: string) =>
+    invoke<string>("sftp_read_text", { sessionId, path }),
+  sftpWriteText: (sessionId: number, path: string, content: string) =>
+    invoke("sftp_write_text", { sessionId, path, content }),
+  sftpPackDownload: (sessionId: number, remote: string, local: string) =>
+    invoke("sftp_pack_download", { sessionId, remote, local }),
+};
+
 export interface TermDataEvent {
   sessionId: number;
-  data: string; // base64
+  data: string;
 }
 export interface TermExitEvent {
   sessionId: number;

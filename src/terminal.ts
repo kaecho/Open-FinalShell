@@ -1,7 +1,7 @@
 import { Terminal } from "xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { api } from "./api";
-import { sessions, type TermSession } from "./store";
+import { sessions, type SessionKind, type TermSession } from "./store";
 
 export const TERM_OPTS = {
   fontSize: 13,
@@ -34,7 +34,7 @@ export const TERM_OPTS = {
   },
 } as const;
 
-/** base64 -> Uint8Array, 交给 xterm 内部解码, 避免分块截断 UTF-8 */
+/** base64 -> Uint8Array for xterm binary write */
 export function decodeBytes(b64: string): Uint8Array {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
@@ -46,6 +46,7 @@ export function openTerminal(
   sessionId: number,
   title: string,
   container: HTMLElement,
+  kind: SessionKind = "ssh",
 ): TermSession {
   const term = new Terminal(TERM_OPTS);
   const fit = new FitAddon();
@@ -57,8 +58,13 @@ export function openTerminal(
   term.open(el);
   fit.fit();
 
-  term.onData((d) => void api.sshInput(sessionId, d));
-  term.onResize(({ cols, rows }) => void api.sshResize(sessionId, cols, rows));
+  term.onData((d) => {
+    if (kind === "local") void api.localInput(sessionId, d);
+    else void api.sshInput(sessionId, d);
+  });
+  term.onResize(({ cols, rows }) => {
+    if (kind === "ssh") void api.sshResize(sessionId, cols, rows);
+  });
 
   const tabEl = document.createElement("div");
   const sess: TermSession = {
@@ -69,6 +75,7 @@ export function openTerminal(
     connected: true,
     container: el,
     tabEl,
+    kind,
   };
   sessions.set(sessionId, sess);
   return sess;
