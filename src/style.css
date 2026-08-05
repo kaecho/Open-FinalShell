@@ -51,6 +51,10 @@ select,
   -webkit-user-select: text;
 }
 
+.muted {
+  color: var(--muted);
+}
+
 /* WebKitGTK: 离屏 textarea 收不到键盘事件 */
 .xterm .xterm-helper-textarea {
   left: 0 !important;
@@ -560,8 +564,9 @@ button:disabled {
 
 #server-tree .server-row {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -570,6 +575,21 @@ button:disabled {
 
 #server-tree .server-row:hover {
   background: rgba(255, 255, 255, 0.04);
+}
+
+#server-tree .sicon {
+  flex: none;
+  width: 1.25em;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1;
+}
+
+#server-tree .smeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 #server-tree .sname {
@@ -1431,6 +1451,37 @@ button:disabled {
   padding: 12px 14px;
   outline: none;
   resize: vertical;
+}
+
+.ed-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  flex-wrap: wrap;
+}
+
+.ed-bar input {
+  width: 140px;
+  height: 28px;
+  font-size: 12px;
+  padding: 0 8px;
+}
+
+.ed-bar button {
+  height: 28px;
+  font-size: 12px;
+}
+
+#ed-status {
+  min-width: 4em;
+  text-align: right;
+}
+
+#ed-lang {
+  opacity: 0.85;
+  margin-right: 8px;
 }
 
 .mono {

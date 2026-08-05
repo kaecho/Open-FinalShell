@@ -2,6 +2,7 @@ import { Terminal } from "xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { api } from "./api";
 import { sessions, type SessionKind, type TermSession } from "./store";
+import { termTheme } from "./theme";
 
 export const TERM_OPTS = {
   fontSize: 13,
@@ -48,7 +49,7 @@ export function openTerminal(
   container: HTMLElement,
   kind: SessionKind = "ssh",
 ): TermSession {
-  const term = new Terminal(TERM_OPTS);
+  const term = new Terminal({ ...TERM_OPTS, theme: termTheme() });
   const fit = new FitAddon();
   term.loadAddon(fit);
   const el = document.createElement("div");
@@ -63,7 +64,8 @@ export function openTerminal(
     else void api.sshInput(sessionId, d);
   });
   term.onResize(({ cols, rows }) => {
-    if (kind === "ssh") void api.sshResize(sessionId, cols, rows);
+    if (kind === "local") void api.localResize(sessionId, cols, rows);
+    else if (kind === "ssh") void api.sshResize(sessionId, cols, rows);
   });
 
   const tabEl = document.createElement("div");

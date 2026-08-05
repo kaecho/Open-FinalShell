@@ -14,6 +14,7 @@ export interface Profile {
   auth: Auth;
   group: string;
   remark: string;
+  os?: string;
 }
 
 export interface FileEntry {

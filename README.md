@@ -13,7 +13,8 @@ Cross-platform SSH terminal + SFTP client (FinalShell-style open alternative), b
 - **SFTP file manager**: browse/upload/download/mkdir/rename/delete, pack as tar.gz, remote text editor
 - **Command bar + quick commands dock**: history, chips, multi-group commands
 - **Sidebar system monitor**: CPU / memory / swap / top processes / disks / NIC rates (Linux)
-- **Settings**: dark/light theme, SOCKS/HTTP proxy config, key manager, host fingerprints, local HTTP bridge / Web SSH stub
+- **Settings**: dark/light/ink/retro themes, SOCKS/HTTP proxy, key manager (scan/generate), host fingerprints, local HTTP bridge / Web SSH / MCP tools
+- **Cloud backup**: local JSON export/import + WebDAV upload/download
 - **Transfer manager**: live progress list for uploads/downloads
 
 ## Stack
@@ -45,13 +46,13 @@ npm run tauri build        # artifacts under src-tauri/target/release/bundle/
 Push a `vX.Y.Z` tag to run GitHub Actions and publish multi-platform Release assets:
 
 ```bash
-git tag v0.1.1 && git push origin v0.1.1
+git tag v0.1.2 && git push origin v0.1.2
 ```
 
 ## Known limits
 
 - Profile passwords are stored plaintext in the local config dir (`profiles.json`) — system keychain encryption TBD
-- Host keys are not verified (accept all) — known_hosts fingerprinting TBD
+- Full editor syntax highlight / multi-cloud OAuth beyond WebDAV still TBD
 - SFTP owner/group shown as numeric IDs
 - System monitor needs Linux `/proc` + `ps` / `free` / `df`; non-Linux hosts may return no data
 

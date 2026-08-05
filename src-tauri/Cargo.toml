@@ -1,6 +1,6 @@
 [package]
 name = "open-finalshell"
-version = "0.1.1"
+version = "0.1.2"
 description = "跨平台 SSH 终端与文件管理客户端"
 edition = "2021"
 
@@ -17,6 +17,8 @@ base64 = "0.22"
 uuid = { version = "1", features = ["v4"] }
 russh = "0.62.5"
 russh-sftp = "2.4.0"
+portable-pty = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 
 [profile.release]
 strip = true

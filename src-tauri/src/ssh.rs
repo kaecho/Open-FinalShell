@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,19 +9,75 @@ use russh::keys::{load_secret_key, HashAlg, PrivateKeyWithHashAlg, PublicKey};
 use russh::{Channel, ChannelId};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
-use tokio::sync::Mutex;
+use tokio::sync::{oneshot, Mutex};
 
 use crate::profiles::{Auth, Profile};
+use crate::settings::KnownHost;
 
 /// 未绑定 shell 通道时的哨兵值(真实 channel id 不会是 u32::MAX)。
 const NO_SHELL: u32 = u32::MAX;
 
-/// 事件出口: 终端数据 / 会话退出 / 传输进度。
+/// 主机密钥确认 oneshot 表 (session_id → 用户决定)。
+pub type HostKeyWaiters = Arc<Mutex<HashMap<u64, oneshot::Sender<bool>>>>;
+
+/// 事件出口: 终端数据 / 会话退出 / 传输进度 / 主机密钥提示。
 /// 生产用 AppSink(发射到 webview), 测试用内存 sink。
 pub trait Sink: Send + Sync + 'static {
     fn term_data(&self, session_id: u64, data: &[u8]);
     fn term_exit(&self, session_id: u64, reason: &str);
     fn progress(&self, session_id: u64, name: &str, done: u64, total: u64);
+    /// 未知主机密钥确认; 默认空(测试自动接受)。
+    fn host_key_prompt(
+        &self,
+        _session_id: u64,
+        _host: &str,
+        _port: u16,
+        _key_type: &str,
+        _fingerprint: &str,
+    ) {
+    }
+}
+
+/// 连接时主机密钥策略。
+#[derive(Clone)]
+pub struct HostKeyCheck {
+    pub host: String,
+    pub port: u16,
+    pub known: Vec<KnownHost>,
+    /// None = 未知密钥自动接受(测试)。
+    pub waiters: Option<HostKeyWaiters>,
+    /// 用户接受未知密钥后写入 (key_type, fingerprint)。
+    pub accepted_key: Arc<std::sync::Mutex<Option<(String, String)>>>,
+    pub reject_reason: Arc<std::sync::Mutex<Option<String>>>,
+}
+
+impl HostKeyCheck {
+    pub fn auto_accept(host: impl Into<String>, port: u16) -> Self {
+        Self {
+            host: host.into(),
+            port,
+            known: Vec::new(),
+            waiters: None,
+            accepted_key: Arc::new(std::sync::Mutex::new(None)),
+            reject_reason: Arc::new(std::sync::Mutex::new(None)),
+        }
+    }
+
+    pub fn with_waiters(
+        host: impl Into<String>,
+        port: u16,
+        known: Vec<KnownHost>,
+        waiters: HostKeyWaiters,
+    ) -> Self {
+        Self {
+            host: host.into(),
+            port,
+            known,
+            waiters: Some(waiters),
+            accepted_key: Arc::new(std::sync::Mutex::new(None)),
+            reject_reason: Arc::new(std::sync::Mutex::new(None)),
+        }
+    }
 }
 
 #[derive(Serialize, Clone)]
@@ -46,10 +103,21 @@ pub struct TransferProgress {
     pub total: u64,
 }
 
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct HostKeyPrompt {
+    pub session_id: u64,
+    pub host: String,
+    pub port: u16,
+    pub key_type: String,
+    pub fingerprint: String,
+}
+
 pub struct AppSink(pub AppHandle);
 
 impl Sink for AppSink {
     fn term_data(&self, session_id: u64, data: &[u8]) {
+        crate::bridge::bridge_push_output(session_id, data);
         let _ = self.0.emit(
             "term-data",
             TermData {
@@ -78,6 +146,25 @@ impl Sink for AppSink {
             },
         );
     }
+    fn host_key_prompt(
+        &self,
+        session_id: u64,
+        host: &str,
+        port: u16,
+        key_type: &str,
+        fingerprint: &str,
+    ) {
+        let _ = self.0.emit(
+            "host-key-prompt",
+            HostKeyPrompt {
+                session_id,
+                host: host.into(),
+                port,
+                key_type: key_type.into(),
+                fingerprint: fingerprint.into(),
+            },
+        );
+    }
 }
 
 pub struct SshHandler {
@@ -85,6 +172,7 @@ pub struct SshHandler {
     pub session_id: u64,
     /// 仅转发 shell/PTY 通道, 避免 exec/SFTP 污染终端。
     pub shell_channel: Arc<AtomicU32>,
+    pub host_key: HostKeyCheck,
 }
 
 impl SshHandler {
@@ -97,9 +185,61 @@ impl SshHandler {
 impl client::Handler for SshHandler {
     type Error = russh::Error;
 
-    async fn check_server_key(&mut self, _k: &PublicKey) -> Result<bool, Self::Error> {
-        // ponytail: 未做 known_hosts 校验, 全部接受; 需要 MITM 防护时实现指纹比对
-        Ok(true)
+    async fn check_server_key(&mut self, k: &PublicKey) -> Result<bool, Self::Error> {
+        let fingerprint = format!("{}", k.fingerprint(HashAlg::Sha256));
+        let key_type = k.algorithm().to_string();
+        let host = self.host_key.host.as_str();
+        let port = self.host_key.port;
+
+        if self.host_key.known.iter().any(|h| {
+            h.host == host && h.port == port && h.fingerprint == fingerprint && h.accepted
+        }) {
+            return Ok(true);
+        }
+
+        // 同 host:port 已有记录但指纹不同 → MITM, 硬拒绝
+        if self
+            .host_key
+            .known
+            .iter()
+            .any(|h| h.host == host && h.port == port)
+        {
+            if let Ok(mut g) = self.host_key.reject_reason.lock() {
+                *g = Some("主机密钥已变更".into());
+            }
+            return Ok(false);
+        }
+
+        // 未知: 无 waiters 则自动接受(测试)
+        let Some(waiters) = &self.host_key.waiters else {
+            if let Ok(mut g) = self.host_key.accepted_key.lock() {
+                *g = Some((key_type, fingerprint));
+            }
+            return Ok(true);
+        };
+
+        let (tx, rx) = oneshot::channel();
+        waiters.lock().await.insert(self.session_id, tx);
+        self.sink
+            .host_key_prompt(self.session_id, host, port, &key_type, &fingerprint);
+
+        let accepted = tokio::time::timeout(Duration::from_secs(120), rx)
+            .await
+            .ok()
+            .and_then(|r| r.ok())
+            .unwrap_or(false);
+
+        if accepted {
+            if let Ok(mut g) = self.host_key.accepted_key.lock() {
+                *g = Some((key_type, fingerprint));
+            }
+            Ok(true)
+        } else {
+            if let Ok(mut g) = self.host_key.reject_reason.lock() {
+                *g = Some("已拒绝主机密钥".into());
+            }
+            Ok(false)
+        }
     }
 
     async fn data(
@@ -182,23 +322,38 @@ pub async fn connect_session(
     profile: &Profile,
     cols: u32,
     rows: u32,
+    proxy: Option<&crate::settings::ProxyConfig>,
+    host_key: HostKeyCheck,
 ) -> Result<Session, String> {
-    let config = client::Config {
+    let config = Arc::new(client::Config {
         keepalive_interval: Some(Duration::from_secs(10)),
         ..Default::default()
-    };
+    });
     let shell_channel = Arc::new(AtomicU32::new(NO_SHELL));
-    let mut client = client::connect(
-        Arc::new(config),
-        (profile.host.clone(), profile.port),
-        SshHandler {
-            sink,
-            session_id,
-            shell_channel: Arc::clone(&shell_channel),
-        },
-    )
-    .await
-    .map_err(|e| format!("连接失败: {e}"))?;
+    let reject_reason = Arc::clone(&host_key.reject_reason);
+    let map_err = |e: russh::Error| {
+        reject_reason
+            .lock()
+            .ok()
+            .and_then(|g| g.clone())
+            .unwrap_or_else(|| format!("连接失败: {e}"))
+    };
+    let handler = SshHandler {
+        sink,
+        session_id,
+        shell_channel: Arc::clone(&shell_channel),
+        host_key,
+    };
+    let mut client = if let Some(p) = proxy {
+        let stream = crate::proxy::dial(p, &profile.host, profile.port).await?;
+        client::connect_stream(config, stream, handler)
+            .await
+            .map_err(map_err)?
+    } else {
+        client::connect(config, (profile.host.clone(), profile.port), handler)
+            .await
+            .map_err(map_err)?
+    };
 
     let authed = match &profile.auth {
         Auth::Password { password } => client
@@ -331,12 +486,21 @@ mod tests {
             },
             group: String::new(),
             remark: String::new(),
+            os: String::new(),
         };
 
         let sink = Arc::new(TestSink(Arc::new(Mutex::new(Vec::new()))));
-        let mut sess = connect_session(sink.clone(), 1, &profile, 80, 24)
-            .await
-            .expect("ssh 连接+认证失败");
+        let sess = connect_session(
+            sink.clone(),
+            1,
+            &profile,
+            80,
+            24,
+            None,
+            HostKeyCheck::auto_accept(&profile.host, profile.port),
+        )
+        .await
+        .expect("ssh 连接+认证失败");
 
         // 终端通道: echo 往返
         sess.channel.lock().await.data_bytes(b"echo E2E_OK; exit\n".to_vec()).await.unwrap();

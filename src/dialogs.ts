@@ -44,6 +44,47 @@ export function promptModal(title: string, value = ""): Promise<string | null> {
   return promise;
 }
 
+/** 首次连接主机密钥确认, true=信任, false=拒绝 */
+export function hostKeyConfirm(opts: {
+  host: string;
+  port: number;
+  keyType: string;
+  fingerprint: string;
+}): Promise<boolean> {
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  const { card, close } = overlay(`
+      <div class="card-head"><span></span><button class="x" type="button">×</button></div>
+      <div class="pf-body">
+        <p style="margin:0 0 8px;line-height:1.5">首次连接该主机，请确认指纹后信任：</p>
+        <div class="pf-row"><label>主机</label><input id="hk-host" readonly /></div>
+        <div class="pf-row"><label>类型</label><input id="hk-type" readonly /></div>
+        <div class="pf-row"><label>指纹</label><input id="hk-fp" readonly style="font-family:monospace;font-size:12px" /></div>
+      </div>
+      <div class="card-foot"><span class="spacer"></span>
+        <button id="hk-ok" class="primary" type="button">信任并连接</button>
+        <button id="hk-cancel" type="button">拒绝</button></div>`);
+  card.querySelector(".card-head span")!.textContent = "主机密钥确认";
+  (card.querySelector("#hk-host") as HTMLInputElement).value = `${opts.host}:${opts.port}`;
+  (card.querySelector("#hk-type") as HTMLInputElement).value = opts.keyType;
+  (card.querySelector("#hk-fp") as HTMLInputElement).value = opts.fingerprint;
+  let settled = false;
+  const done = (v: boolean) => {
+    if (settled) return;
+    settled = true;
+    close();
+    resolve(v);
+  };
+  const el = card.parentElement!;
+  el.addEventListener("mousedown", (e) => {
+    if (e.target === el) done(false);
+  });
+  card.querySelector(".x")?.addEventListener("click", () => done(false));
+  card.querySelector("#hk-ok")!.addEventListener("click", () => done(true));
+  card.querySelector("#hk-cancel")!.addEventListener("click", () => done(false));
+  (card.querySelector("#hk-ok") as HTMLButtonElement).focus();
+  return promise;
+}
+
 export function openProfileForm(onSaved?: () => void, profile?: Profile): void {
   const isEdit = !!profile;
   const { card, close } = overlay(`
@@ -54,6 +95,16 @@ export function openProfileForm(onSaved?: () => void, profile?: Profile): void {
       <div class="pf-row"><label>端口</label><input id="pf-port" type="number" value="22" min="1" max="65535" /></div>
       <div class="pf-row"><label>分组</label><input id="pf-group" placeholder="默认" /></div>
       <div class="pf-row"><label>备注</label><input id="pf-remark" placeholder="可选" /></div>
+      <div class="pf-row"><label>系统</label><select id="pf-os">
+        <option value="">其他</option>
+        <option value="linux">Linux</option>
+        <option value="windows">Windows</option>
+        <option value="macos">macOS</option>
+        <option value="freebsd">FreeBSD</option>
+        <option value="android">Android</option>
+        <option value="router">路由器</option>
+        <option value="other">其他</option>
+      </select></div>
       <div class="pf-row"><label>认证</label><select id="pf-auth">
         <option value="password">密码</option><option value="key">私钥</option></select></div>
       <div class="pf-row"><label>用户名</label><input id="pf-user" placeholder="root" /></div>
@@ -77,6 +128,7 @@ export function openProfileForm(onSaved?: () => void, profile?: Profile): void {
     $f("#pf-port").value = String(profile.port);
     $f("#pf-group").value = profile.group;
     $f("#pf-remark").value = profile.remark;
+    $f<HTMLSelectElement>("#pf-os").value = profile.os || "";
     $f("#pf-user").value = profile.username;
     const auth = profile.auth;
     const isKey = auth.kind === "key";
@@ -120,6 +172,7 @@ export function openProfileForm(onSaved?: () => void, profile?: Profile): void {
       username: user,
       group: $f<HTMLInputElement>("#pf-group").value.trim() || "默认",
       remark: $f<HTMLInputElement>("#pf-remark").value.trim(),
+      os: $f<HTMLSelectElement>("#pf-os").value || "",
       auth: isKey
         ? {
             kind: "key",

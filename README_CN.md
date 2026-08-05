@@ -13,7 +13,8 @@
 - **SFTP 文件管理**：浏览/上传/下载/新建/重命名/删除、打包 tar.gz、远程文本编辑
 - **命令条 + 快捷命令坞**：历史、分组芯片命令
 - **侧栏系统监控**：CPU / 内存 / 交换 / 进程 TOP / 磁盘 / 网卡速率（Linux）
-- **设置**：深浅主题、SOCKS/HTTP 代理配置、密钥管理、主机指纹、本地 HTTP 桥接 / Web SSH 入口
+- **设置**：深浅/水墨/复古主题、SOCKS/HTTP 代理、密钥管理（扫描/生成）、主机指纹、本地 HTTP 桥接 / Web SSH / MCP 工具
+- **云备份**：本地 JSON 导出/导入 + WebDAV 上传/下载
 - **传输管理**：上传下载实时进度列表
 
 ## 技术栈选型
@@ -45,13 +46,13 @@ npm run tauri build        # 产物在 src-tauri/target/release/bundle/
 推送 `vX.Y.Z` 格式的 tag 即触发 GitHub Actions，自动在 Windows / macOS / Linux 三平台构建并发布 Release 包：
 
 ```bash
-git tag v0.1.1 && git push origin v0.1.1
+git tag v0.1.2 && git push origin v0.1.2
 ```
 
 ## 已知限制
 
 - 连接密码以明文保存在本机配置目录（`profiles.json`），未加密 — 待实现系统钥匙串加密
-- 主机密钥未校验（接受全部），待实现 known_hosts 指纹比对
+- 完整编辑器语法高亮 / WebDAV 以外的多云 OAuth 仍待做
 - SFTP 用户 / 用户组显示为数字 ID
 - 系统监控依赖 Linux `/proc` + `ps` / `free` / `df`，非 Linux 主机可能无数据
 

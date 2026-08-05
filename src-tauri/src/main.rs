@@ -1,13 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bridge;
+mod backup;
 mod localterm;
 mod monitor;
 mod pack;
 mod profiles;
+mod proxy;
 mod settings;
 mod sftp;
 mod ssh;
+mod keys;
+
 
 use std::collections::HashMap;
 use std::sync::atomic::AtomicU64;
@@ -19,6 +23,7 @@ use tokio::sync::Mutex;
 pub struct AppState {
     pub sessions: Mutex<HashMap<u64, Arc<ssh::Session>>>,
     pub next_id: AtomicU64,
+    pub host_key_waiters: ssh::HostKeyWaiters,
 }
 
 impl AppState {
@@ -37,6 +42,7 @@ impl Default for AppState {
         Self {
             sessions: Mutex::new(HashMap::new()),
             next_id: AtomicU64::new(1),
+            host_key_waiters: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 }
@@ -53,7 +59,39 @@ async fn ssh_connect(
         .next_id
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let sink: Arc<dyn ssh::Sink> = Arc::new(ssh::AppSink(app.clone()));
-    let sess = ssh::connect_session(sink, session_id, &profile, cols, rows).await?;
+    let s = settings::get_settings(app.clone()).await.unwrap_or_default();
+    let proxy = s.proxy.enabled.then_some(s.proxy.clone());
+    let known: Vec<_> = s
+        .known_hosts
+        .into_iter()
+        .filter(|h| h.host == profile.host && h.port == profile.port)
+        .collect();
+    let host_key = ssh::HostKeyCheck::with_waiters(
+        profile.host.clone(),
+        profile.port,
+        known,
+        Arc::clone(&state.host_key_waiters),
+    );
+    let accepted_key = Arc::clone(&host_key.accepted_key);
+    let sess =
+        ssh::connect_session(sink, session_id, &profile, cols, rows, proxy.as_ref(), host_key)
+            .await?;
+    // 清理可能残留的 waiter
+    state.host_key_waiters.lock().await.remove(&session_id);
+    let accepted = accepted_key.lock().ok().and_then(|mut g| g.take());
+    if let Some((key_type, fingerprint)) = accepted {
+        let _ = settings::upsert_known_host(
+            app.clone(),
+            settings::KnownHost {
+                host: profile.host.clone(),
+                port: profile.port,
+                key_type,
+                fingerprint,
+                accepted: true,
+            },
+        )
+        .await;
+    }
     state
         .sessions
         .lock()
@@ -75,6 +113,20 @@ async fn ssh_connect(
     )
     .await;
     Ok(session_id)
+}
+
+#[tauri::command]
+async fn ssh_decide_host_key(
+    state: State<'_, AppState>,
+    session_id: u64,
+    accept: bool,
+) -> Result<(), String> {
+    if let Some(tx) = state.host_key_waiters.lock().await.remove(&session_id) {
+        let _ = tx.send(accept);
+        Ok(())
+    } else {
+        Err("没有待确认的主机密钥".into())
+    }
 }
 
 #[tauri::command]
@@ -151,6 +203,7 @@ fn main() {
             settings::upsert_known_host,
             settings::delete_known_host,
             ssh_connect,
+            ssh_decide_host_key,
             ssh_input,
             ssh_resize,
             ssh_close,
@@ -158,6 +211,7 @@ fn main() {
             localterm::local_connect,
             localterm::local_input,
             localterm::local_close,
+            localterm::local_resize,
             bridge::bridge_start,
             bridge::bridge_stop,
             bridge::bridge_status,
@@ -170,6 +224,14 @@ fn main() {
             sftp::sftp_read_text,
             sftp::sftp_write_text,
             pack::sftp_pack_download,
+            backup::backup_export_local,
+            backup::backup_import_local,
+            backup::backup_webdav_upload,
+            backup::backup_webdav_download,
+            backup::backup_webdav_test,
+            keys::scan_ssh_keys,
+            keys::generate_ssh_key,
+            keys::read_public_key,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -48,6 +48,29 @@ pub struct RecentHost {
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
+pub struct WebDavConfig {
+    pub enabled: bool,
+    pub url: String,
+    pub username: String,
+    pub password: String,
+    pub remote_path: String,
+}
+
+impl Default for WebDavConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            url: String::new(),
+            username: String::new(),
+            password: String::new(),
+            remote_path: "/Open-FinalShell/backup.json".into(),
+        }
+    }
+}
+
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     /// dark | light
     pub theme: String,
@@ -58,6 +81,10 @@ pub struct AppSettings {
     pub command_history: Vec<String>,
     pub bridge_enabled: bool,
     pub bridge_port: u16,
+    #[serde(default)]
+    pub webdav: WebDavConfig,
+    #[serde(default)]
+    pub backup_providers: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -78,10 +105,11 @@ impl Default for AppSettings {
             command_history: Vec::new(),
             bridge_enabled: false,
             bridge_port: 3921,
+            webdav: WebDavConfig::default(),
+            backup_providers: Vec::new(),
         }
     }
 }
-
 fn path(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_data_dir()

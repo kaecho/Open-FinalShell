@@ -1,16 +1,17 @@
 import "./style.css";
 import "xterm/css/xterm.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, onTermData, onTermExit } from "./api";
+import { api, onHostKeyPrompt, onTermData, onTermExit } from "./api";
 import { TERM_OPTS, decodeBytes, openTerminal } from "./terminal";
 import { sessions, setActive, activeId, profiles, type Profile, type TermSession } from "./store";
 import { initFileManager, switchSession } from "./filemanager";
-import { openConnectionManager } from "./dialogs";
+import { hostKeyConfirm, openConnectionManager } from "./dialogs";
 import { initMonitor, setMonitorHost, startMonitor, stopMonitor } from "./monitor";
 import { initCommands, setDockTab } from "./commands";
 import {
   hideQuickConnect,
   loadSettings,
+  openBackupPanel,
   openCommandHistory,
   openDownloadManager,
   openSettingsPanel,
@@ -23,6 +24,17 @@ import { Terminal } from "xterm";
 import { FitAddon } from "@xterm/addon-fit";
 
 const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel) as T;
+
+const OS_ICON: Record<string, string> = {
+  linux: "🐧",
+  windows: "🪟",
+  macos: "🍎",
+  freebsd: "😈",
+  android: "📱",
+  router: "📡",
+  other: "💻",
+  "": "💻",
+};
 
 function win() {
   try {
@@ -55,7 +67,9 @@ export async function refreshSidebar(): Promise<void> {
     for (const p of list) {
       const row = document.createElement("div");
       row.className = "server-row";
-      row.innerHTML = `<span class="sname"></span><span class="shost"></span>`;
+      const icon = OS_ICON[p.os || ""] || OS_ICON.other;
+      row.innerHTML = `<span class="sicon"></span><span class="smeta"><span class="sname"></span><span class="shost"></span></span>`;
+      row.querySelector(".sicon")!.textContent = icon;
       row.querySelector(".sname")!.textContent = p.name;
       row.querySelector(".shost")!.textContent = `${p.host}:${p.port}`;
       row.title = `连接 ${p.name}`;
@@ -289,6 +303,7 @@ function boot(): void {
   $("#btn-manage").addEventListener("click", openManager);
   $("#btn-side-manage").addEventListener("click", openManager);
   $("#btn-settings").addEventListener("click", () => openSettingsPanel());
+  $("#btn-backup").addEventListener("click", () => openBackupPanel());
   $("#btn-downloads").addEventListener("click", () => openDownloadManager());
   $("#btn-theme").addEventListener("click", () => {
     const next = toggleTheme();
@@ -323,6 +338,15 @@ function boot(): void {
       updateStatus(s);
       startMonitor(null);
     }
+  });
+
+  onHostKeyPrompt((e) => {
+    void hostKeyConfirm({
+      host: e.host,
+      port: e.port,
+      keyType: e.keyType,
+      fingerprint: e.fingerprint,
+    }).then((ok) => api.sshDecideHostKey(e.sessionId, ok).catch(() => {}));
   });
 
   const cmdInput = $("#cmd-input") as HTMLInputElement;

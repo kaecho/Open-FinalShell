@@ -25,6 +25,8 @@ pub struct Profile {
     pub group: String,
     #[serde(default)]
     pub remark: String,
+    #[serde(default)]
+    pub os: String,
 }
 
 fn default_port() -> u16 {

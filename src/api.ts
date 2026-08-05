@@ -31,6 +31,13 @@ export interface RecentHost {
   username: string;
   at: number;
 }
+export interface WebDavConfig {
+  enabled: boolean;
+  url: string;
+  username: string;
+  password: string;
+  remotePath: string;
+}
 export interface AppSettings {
   theme: string;
   proxy: ProxyConfig;
@@ -40,6 +47,8 @@ export interface AppSettings {
   commandHistory: string[];
   bridgeEnabled: boolean;
   bridgePort: number;
+  webdav?: WebDavConfig;
+  backupProviders?: string[];
 }
 export interface BridgeStatus {
   running: boolean;
@@ -87,17 +96,32 @@ export const api = {
   deleteKnownHost: (host: string, port: number) =>
     invoke<AppSettings>("delete_known_host", { host, port }),
 
+  scanSshKeys: () => invoke<SshKey[]>("scan_ssh_keys"),
+  generateSshKey: (name: string, keyType: string, comment: string, passphrase: string, force?: boolean) =>
+    invoke<SshKey>("generate_ssh_key", { name, keyType, comment, passphrase, force: force ?? false }),
+  readPublicKey: (path: string) => invoke<string>("read_public_key", { path }),
+
+  backupExportLocal: (path: string) => invoke("backup_export_local", { path }),
+  backupImportLocal: (path: string) => invoke("backup_import_local", { path }),
+  backupWebdavUpload: () => invoke<string>("backup_webdav_upload"),
+  backupWebdavDownload: () => invoke<string>("backup_webdav_download"),
+  backupWebdavTest: () => invoke<string>("backup_webdav_test"),
+
   sshConnect: (profile: Profile, cols: number, rows: number) =>
     invoke<number>("ssh_connect", { profile, cols, rows }),
   sshInput: (sessionId: number, data: string) => invoke("ssh_input", { sessionId, data }),
   sshResize: (sessionId: number, cols: number, rows: number) =>
     invoke("ssh_resize", { sessionId, cols, rows }),
   sshClose: (sessionId: number) => invoke("ssh_close", { sessionId }),
+  sshDecideHostKey: (sessionId: number, accept: boolean) =>
+    invoke("ssh_decide_host_key", { sessionId, accept }),
   sshSysInfo: (sessionId: number) => invoke<SysInfo>("ssh_sys_info", { sessionId }),
 
   localConnect: (cols: number, rows: number) => invoke<number>("local_connect", { cols, rows }),
   localInput: (sessionId: number, data: string) => invoke("local_input", { sessionId, data }),
   localClose: (sessionId: number) => invoke("local_close", { sessionId }),
+  localResize: (sessionId: number, cols: number, rows: number) =>
+    invoke("local_resize", { sessionId, cols, rows }),
 
   bridgeStart: (port: number) => invoke<BridgeStatus>("bridge_start", { port }),
   bridgeStop: () => invoke<BridgeStatus>("bridge_stop"),
@@ -135,6 +159,13 @@ export interface TransferProgressEvent {
   done: number;
   total: number;
 }
+export interface HostKeyPromptEvent {
+  sessionId: number;
+  host: string;
+  port: number;
+  keyType: string;
+  fingerprint: string;
+}
 
 export function onTermData(cb: (e: TermDataEvent) => void): Promise<() => void> {
   return listen<TermDataEvent>("term-data", (e) => cb(e.payload));
@@ -144,4 +175,7 @@ export function onTermExit(cb: (e: TermExitEvent) => void): Promise<() => void> 
 }
 export function onTransferProgress(cb: (e: TransferProgressEvent) => void): Promise<() => void> {
   return listen<TransferProgressEvent>("transfer-progress", (e) => cb(e.payload));
+}
+export function onHostKeyPrompt(cb: (e: HostKeyPromptEvent) => void): Promise<() => void> {
+  return listen<HostKeyPromptEvent>("host-key-prompt", (e) => cb(e.payload));
 }
