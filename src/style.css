@@ -5,26 +5,26 @@
 }
 
 :root {
-  --bg: #1a1d21;
-  --bg-elev: #21252b;
-  --panel: #1e2228;
-  --panel-2: #262b33;
-  --border: #2e343d;
-  --border-soft: #282d35;
-  --text: #e6e8eb;
-  --muted: #9aa3af;
-  --faint: #6b7380;
-  --accent: #3b82f6;
-  --accent-2: #60a5fa;
-  --accent-soft: rgba(59, 130, 246, 0.16);
-  --green: #34d399;
-  --red: #f87171;
-  --orange: #fbbf24;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  --bg: #1c1c1e;
+  --bg-elev: #1c1c1e;
+  --panel: #2c2c2e;
+  --panel-2: #3a3a3c;
+  --border: #3a3a3c;
+  --border-soft: #2c2c2e;
+  --text: #f2f2f7;
+  --muted: #8e8e93;
+  --faint: #636366;
+  --accent: #0a84ff;
+  --accent-2: #64d2ff;
+  --accent-soft: rgba(10, 132, 255, 0.18);
+  --green: #30d158;
+  --red: #ff453a;
+  --orange: #ffd60a;
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   --radius: 8px;
   --radius-sm: 6px;
-  --titlebar-h: 40px;
-  --statusbar-h: 26px;
+  --titlebar-h: 38px;
+  --statusbar-h: 24px;
   --sidebar-w: 220px;
   --font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --mono: "SF Mono", "Cascadia Code", Menlo, Consolas, "DejaVu Sans Mono", monospace;
@@ -77,57 +77,102 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* ---------- 标题栏 ---------- */
+/* ---------- 标题栏 (PixShell: 红绿灯 + 图标 + 胶囊 tab) ---------- */
 #titlebar {
   height: var(--titlebar-h);
   flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 8px 0 12px;
-  background: var(--bg-elev);
-  border-bottom: 1px solid var(--border-soft);
-  -webkit-app-region: drag;
-  app-region: drag;
+  padding: 0 10px 0 12px;
+  background: var(--bg);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  position: relative;
+  z-index: 20;
 }
 
+/* 仅空白拖拽条可拖窗口; 交互控件绝不挂 drag-region */
+#titlebar-drag {
+  flex: 1;
+  align-self: stretch;
+  min-width: 24px;
+  -webkit-app-region: drag;
+  app-region: drag;
+  cursor: default;
+}
+
+.no-drag,
 #titlebar button,
 #titlebar #tabs,
-#titlebar #tab-actions,
-#titlebar #win-controls {
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
+#titlebar #win-controls,
+#titlebar #title-actions,
+#titlebar .brand {
+  -webkit-app-region: no-drag !important;
+  app-region: no-drag !important;
+  position: relative;
+  z-index: 2;
+}
+
+#win-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 4px;
+  padding-right: 4px;
+}
+
+#win-controls .traffic {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  padding: 0;
+  border: none;
+  flex: none;
+}
+
+#win-controls .traffic.close {
+  background: #ff5f57;
+}
+#win-controls .traffic.min {
+  background: #febc2e;
+}
+#win-controls .traffic.max {
+  background: #28c840;
+}
+#win-controls .traffic:hover {
+  filter: brightness(1.08);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding-right: 4px;
+  padding: 4px;
+  border-radius: 6px;
   cursor: pointer;
+  border: none;
+  background: transparent;
+}
+
+.brand:hover {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .logo {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 4px;
-  background: linear-gradient(135deg, #60a5fa, #34d399);
+  background: linear-gradient(135deg, #64d2ff, #30d158);
   flex: none;
-}
-
-.app-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  white-space: nowrap;
 }
 
 #tabs {
   display: flex;
-  gap: 4px;
-  flex: 1;
+  gap: 6px;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 55%;
   overflow-x: auto;
   scrollbar-width: none;
   padding: 4px 0;
@@ -142,7 +187,7 @@ button:disabled {
   align-items: center;
   gap: 6px;
   height: 26px;
-  padding: 0 8px 0 8px;
+  padding: 0 10px 0 9px;
   border-radius: 999px;
   color: var(--muted);
   border: 1px solid transparent;
@@ -153,13 +198,13 @@ button:disabled {
 }
 
 .tab:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--text);
 }
 
 .tab.active {
-  background: var(--panel-2);
-  border-color: var(--border);
+  background: var(--panel);
+  border-color: rgba(255, 255, 255, 0.08);
   color: var(--text);
 }
 
@@ -194,19 +239,41 @@ button:disabled {
 }
 
 .tab .close:hover {
-  background: rgba(248, 113, 113, 0.2);
+  background: rgba(255, 69, 58, 0.22);
   color: var(--red);
 }
 
-#tab-actions {
+#title-actions {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-#tab-actions button,
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  border: none;
+  color: var(--muted);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.icon-btn[aria-pressed="false"] {
+  color: var(--faint);
+}
+
 #file-toolbar button,
 .side-title button,
+.text-btn,
 #cmdbar button,
 .card button,
 .cm-tools button {
@@ -214,7 +281,7 @@ button:disabled {
   padding: 0 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--panel-2);
+  background: var(--panel);
   color: var(--text);
   display: inline-flex;
   align-items: center;
@@ -222,61 +289,22 @@ button:disabled {
   gap: 6px;
 }
 
-#tab-actions button {
-  width: 28px;
-  padding: 0;
-  color: var(--muted);
-  border-radius: 50%;
-  border-color: transparent;
-  background: rgba(255, 255, 255, 0.04);
-}
-
-#tab-actions button:hover,
 #file-toolbar button:hover:not(:disabled),
 .side-title button:hover,
+.text-btn:hover,
 #cmdbar button:hover,
 .card button:hover,
 .cm-tools button:hover {
-  background: #2c333d;
-  border-color: #3d4654;
+  background: var(--panel-2);
+  border-color: #48484a;
   color: var(--text);
 }
 
-#tab-actions button:hover {
-  border-color: transparent;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-#tab-actions button[aria-pressed="false"] {
-  color: var(--faint);
-}
-
-#win-controls {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: 4px;
-  padding-left: 6px;
-  border-left: 1px solid var(--border-soft);
-}
-
-#win-controls button {
-  width: 34px;
-  height: 26px;
-  border-radius: 6px;
+.text-btn {
+  height: 22px;
+  font-size: 11px;
+  padding: 0 7px;
   color: var(--muted);
-  display: grid;
-  place-items: center;
-}
-
-#win-controls button:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text);
-}
-
-#win-controls button.danger:hover {
-  background: #e81123;
-  color: #fff;
 }
 
 /* ---------- 主体 ---------- */
@@ -312,17 +340,24 @@ button:disabled {
 }
 
 #sidebar {
-  width: 240px;
+  width: var(--sidebar-w);
   flex: none;
   display: flex;
   flex-direction: column;
-  background: var(--bg-elev);
-  border-right: 1px solid var(--border-soft);
+  background: var(--bg);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
   min-height: 0;
 }
 
 #app.side-collapsed #sidebar {
   display: none;
+}
+
+.side-hosts {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .side-title {
@@ -339,38 +374,14 @@ button:disabled {
 }
 
 .side-title.side-sub {
-  border-top: 1px solid var(--border-soft);
-  margin-top: 2px;
-}
-
-.side-actions {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-
-.side-title button {
-  height: 22px;
-  font-size: 11px;
-  padding: 0 7px;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-#btn-collapse-side {
-  width: 22px;
-  padding: 0;
-  font-size: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 #monitor-panel {
-  flex: none;
-  max-height: 58%;
+  flex: 1 1 55%;
+  min-height: 180px;
   overflow-y: auto;
   padding: 0 0 6px;
-  border-bottom: 1px solid var(--border-soft);
 }
 
 .mon-sec {
@@ -586,7 +597,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: #0f1419;
+  background: #191c27;
 }
 
 #terminal-container {
@@ -729,18 +740,126 @@ button:disabled {
   color: #fff;
 }
 
-/* ---------- 文件管理 ---------- */
-#file-pane {
+/* ---------- 底部坞 (文件 / 命令) ---------- */
+#bottom-dock {
   height: 34%;
-  min-height: 160px;
+  min-height: 180px;
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-#app.files-collapsed #file-pane {
+#app.files-collapsed #bottom-dock {
   display: none;
+}
+
+#dock-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--bg);
+  flex: none;
+}
+
+.dock-tab {
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  color: var(--muted);
+  background: transparent;
+  font-size: 12px;
+}
+
+.dock-tab.on {
+  background: var(--panel);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.dock-spacer {
+  flex: 1;
+}
+
+#file-pane,
+#command-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#file-pane.hidden,
+#command-pane.hidden,
+.hidden {
+  display: none !important;
+}
+
+#cmd-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px 4px;
+}
+
+.chip-btn,
+.cmd-chip {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chip-btn.on,
+.cmd-chip:hover {
+  color: var(--text);
+  border-color: rgba(10, 132, 255, 0.45);
+  background: var(--accent-soft);
+}
+
+#cmd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 10px 8px;
+  max-height: 40%;
+  overflow: auto;
+}
+
+#cmd-editor-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 8px 10px 10px;
+  gap: 8px;
+}
+
+#cmd-editor {
+  flex: 1;
+  min-height: 72px;
+  resize: none;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 8px 10px;
+  outline: none;
+}
+
+#cmd-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 #file-toolbar {
@@ -942,10 +1061,11 @@ button:disabled {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   animation: fade-in 0.12s ease;
+  pointer-events: auto;
 }
 
 .card {
-  width: min(520px, calc(100vw - 40px));
+  width: min(560px, calc(100vw - 40px));
   max-height: min(84vh, 720px);
   display: flex;
   flex-direction: column;
@@ -955,6 +1075,19 @@ button:disabled {
   box-shadow: var(--shadow);
   overflow: hidden;
   animation: pop-in 0.16s ease;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.card button,
+.card input,
+.card select,
+.overlay button,
+.overlay input {
+  pointer-events: auto;
+  -webkit-app-region: no-drag !important;
+  app-region: no-drag !important;
 }
 
 .card-head {

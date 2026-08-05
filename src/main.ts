@@ -7,9 +7,9 @@ import { sessions, setActive, activeId, profiles, type Profile, type TermSession
 import { initFileManager, switchSession } from "./filemanager";
 import { openConnectionManager, openProfileForm } from "./dialogs";
 import { initMonitor, setMonitorHost, startMonitor, stopMonitor } from "./monitor";
+import { initCommands, setDockTab } from "./commands";
 import { Terminal } from "xterm";
 import { FitAddon } from "@xterm/addon-fit";
-
 const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel) as T;
 
 function win() {
@@ -25,7 +25,7 @@ export async function refreshSidebar(): Promise<void> {
     profiles.length = 0;
     profiles.push(...(await api.listProfiles()));
   } catch {
-    // 浏览器预览无 Tauri 时保留现有 profiles
+    // browser preview without Tauri keeps existing profiles
   }
   const tree = $("#server-tree");
   tree.innerHTML = "";
@@ -53,7 +53,7 @@ export async function refreshSidebar(): Promise<void> {
   }
 }
 
-/** 连接前先用隐藏终端探测实际行列数 */
+/** Probe terminal cols/rows with a hidden xterm before connect. */
 async function probeSize(): Promise<{ cols: number; rows: number }> {
   const container = $("#terminal-container");
   const probe = document.createElement("div");
@@ -170,43 +170,71 @@ function sendCmd(): void {
 function setSideCollapsed(collapsed: boolean): void {
   document.getElementById("app")!.classList.toggle("side-collapsed", collapsed);
   ($("#sidebar-rail") as HTMLButtonElement).hidden = !collapsed;
+  $("#btn-toggle-side").setAttribute("aria-pressed", collapsed ? "false" : "true");
 }
 
 function setFilesCollapsed(collapsed: boolean): void {
   document.getElementById("app")!.classList.toggle("files-collapsed", collapsed);
   const btn = $("#btn-toggle-files");
   btn.setAttribute("aria-pressed", collapsed ? "false" : "true");
-  btn.title = collapsed ? "显示文件区" : "隐藏文件区";
+  btn.title = collapsed ? "显示底部坞" : "隐藏底部坞";
+  const dockBtn = document.getElementById("btn-dock-collapse");
+  if (dockBtn) dockBtn.textContent = collapsed ? "▴" : "▾";
 }
 
 function wireWindowControls(): void {
-  $("#btn-min").addEventListener("click", () => void win()?.minimize().catch(() => {}));
-  $("#btn-max").addEventListener("click", () => void win()?.toggleMaximize().catch(() => {}));
-  $("#btn-close").addEventListener("click", () => void win()?.close().catch(() => {}));
-
-  $("#titlebar").addEventListener("dblclick", (e) => {
-    const t = e.target as HTMLElement;
-    if (t.closest("button, .tab, #tabs, #tab-actions, #win-controls")) return;
-    void win()?.toggleMaximize().catch(() => {});
+  const w = () => win();
+  $("#btn-min").addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void w()?.minimize().catch((err) => console.error(err));
   });
+  $("#btn-max").addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void w()?.toggleMaximize().catch((err) => console.error(err));
+  });
+  $("#btn-close").addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void w()?.close().catch((err) => console.error(err));
+  });
+
+  // Dedicated drag strip only — never put drag-region on the whole titlebar.
+  const drag = $("#titlebar-drag");
+  const startDrag = (e: MouseEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    void w()?.startDragging().catch(() => {});
+  };
+  drag.addEventListener("mousedown", startDrag);
+  drag.addEventListener("dblclick", () => void w()?.toggleMaximize().catch(() => {}));
 }
 
 function boot(): void {
   initFileManager();
   initMonitor();
+  initCommands();
   wireWindowControls();
   focusWindow();
 
   const openManager = () => openConnectionManager((p) => void openSession(p), refreshSidebar);
 
-  $(".brand").addEventListener("click", openManager);
+  $("#btn-brand").addEventListener("click", openManager);
   $("#btn-new-tab").addEventListener("click", openManager);
   $("#btn-manage").addEventListener("click", openManager);
-  $("#btn-collapse-side").addEventListener("click", () => setSideCollapsed(true));
+  $("#btn-side-manage").addEventListener("click", openManager);
+  $("#btn-toggle-side").addEventListener("click", () => {
+    const collapsed = !document.getElementById("app")!.classList.contains("side-collapsed");
+    setSideCollapsed(collapsed);
+  });
   $("#sidebar-rail").addEventListener("click", () => setSideCollapsed(false));
   $("#btn-toggle-files").addEventListener("click", () => {
     setFilesCollapsed(!document.getElementById("app")!.classList.contains("files-collapsed"));
   });
+  $("#tab-files").addEventListener("click", () => setDockTab("files"));
+  $("#tab-commands").addEventListener("click", () => setDockTab("commands"));
+  $("#btn-dock-collapse").addEventListener("click", () => setFilesCollapsed(true));
 
   onTermData((e) => {
     const s = sessions.get(e.sessionId);
@@ -249,10 +277,8 @@ function boot(): void {
   });
   ro.observe($("#terminal-container"));
 
-  void refreshSidebar().then(() => {
-    if (profiles.length === 0) openProfileForm(refreshSidebar);
-    else openManager();
-  });
+  // Never auto-open a blocking modal on boot — empty state + buttons open manager.
+  void refreshSidebar();
 }
 
 if (document.readyState === "loading") {
