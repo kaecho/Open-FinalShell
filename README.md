@@ -57,7 +57,7 @@ Packaging sources live in [`distro/aur/open-finalshell-bin`](./distro/aur/open-f
 Push a `vX.Y.Z` tag to run GitHub Actions and publish multi-platform Release assets:
 
 ```bash
-git tag v0.1.2 && git push origin v0.1.2
+git tag v0.1.3 && git push origin v0.1.3
 ```
 
 ## Known limits

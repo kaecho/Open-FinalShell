@@ -184,6 +184,27 @@ async fn ssh_sys_info(
 }
 
 fn main() {
+    // Linux AppImage/WebKitGTK freezes: AT-SPI D-Bus hang + NVIDIA DMABUF (tauri#9394)
+    #[cfg(target_os = "linux")]
+    {
+        // SAFETY: all set before GTK / webview init
+        unsafe {
+            // Host AT-SPI signature mismatch blocks GTK main thread (~25s / hard freeze)
+            if std::env::var_os("NO_AT_BRIDGE").is_none() {
+                std::env::set_var("NO_AT_BRIDGE", "1");
+            }
+            // Host gtk modules (appmenu etc.) are ABI-incompatible with AppImage GTK
+            std::env::remove_var("GTK_MODULES");
+            std::env::remove_var("GTK3_MODULES");
+            if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+                std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+            }
+            if std::env::var_os("__NV_DISABLE_EXPLICIT_SYNC").is_none() {
+                std::env::set_var("__NV_DISABLE_EXPLICIT_SYNC", "1");
+            }
+        }
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
