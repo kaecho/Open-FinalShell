@@ -1,4 +1,4 @@
-# Maintainer: emptysuns <emptysuns@users.noreply.github.com>
+# Maintainer: kaecho <kaecho@users.noreply.github.com>
 # Prebuilt binary from GitHub Releases (Tauri deb).
 
 pkgname=open-finalshell-bin
@@ -6,7 +6,7 @@ pkgver=0.1.2
 pkgrel=1
 pkgdesc='Cross-platform SSH terminal + SFTP client (FinalShell-style, Tauri)'
 arch=('x86_64')
-url='https://github.com/emptysuns/Open-FinalShell'
+url='https://github.com/kaecho/Open-FinalShell'
 license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'libsoup3')
 provides=('open-finalshell')

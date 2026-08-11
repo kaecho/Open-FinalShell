@@ -5,7 +5,7 @@ set -euo pipefail
 ver="${1:?usage: $0 <pkgver e.g. 0.1.3>}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 dir="$root/distro/aur/open-finalshell-bin"
-url="https://github.com/emptysuns/Open-FinalShell"
+url="https://github.com/kaecho/Open-FinalShell"
 deb_url="$url/releases/download/v${ver}/Open-FinalShell_${ver}_amd64.deb"
 lic_url="$url/raw/v${ver}/LICENSE"
 
